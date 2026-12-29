@@ -21,7 +21,12 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 build
       - name: Installa Maestro
         run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
+          for i in 1 2 3; do
+            curl -fsSL --retry 3 https://get.maestro.mobile.dev | bash || true
+            [ -x "$HOME/.maestro/bin/maestro" ] && break
+            sleep 10
+          done
+          "$HOME/.maestro/bin/maestro" --version
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Prova
         timeout-minutes: 12
