@@ -27,13 +27,28 @@ jobs:
         timeout-minutes: 12
         run: |
           mkdir -p prova
+          export MAESTRO_CLI_NO_ANALYTICS=1
+          APP=app.tachiclaude.ski
           ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
-          xcrun simctl list devices | grep "$ID"
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          foto() { xcrun simctl io "$ID" screenshot "prova/$1.png"; }
+          punti() { sqlite3 "$(find ~/Library/Developer/CoreSimulator/Devices -name tachiclaude.db | head -1)" "SELECT count(*) FROM fixes"; }
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
           xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/*.app
-          xcrun simctl privacy "$ID" grant location-always app.tachiclaude.ski
-          xcrun simctl location "$ID" start --speed=15 --interval=1 46.5650,11.7800 46.5610,11.7740 46.5590,11.7760 46.5550,11.7690 46.5530,11.7710 46.5490,11.7620 46.5400,11.7500
-          cd prova && maestro --device "$ID" test ../test/simulatore/giro.yaml
+          xcrun simctl privacy "$ID" grant location-always "$APP"
+          xcrun simctl location "$ID" start --speed=12 --interval=1 46.5650,11.7800 46.5610,11.7740 46.5590,11.7760 46.5550,11.7690 46.5530,11.7710 46.5490,11.7620 46.5400,11.7500 46.5300,11.7400
+          maestro --device "$ID" test test/simulatore/1-parti.yaml
+          sleep 20; foto 1-registra
+          # Più di tre minuti in background, con un'altra app davanti.
+          xcrun simctl launch "$ID" com.apple.Preferences
+          sleep 5; PRIMA=$(punti); sleep 200; DOPO=$(punti); foto 2-in-background
+          echo "Punti registrati in 200 s di background: $((DOPO - PRIMA))"
+          xcrun simctl launch "$ID" "$APP"
+          sleep 6; foto 3-dopo-background
+          maestro --device "$ID" test test/simulatore/2-salva.yaml
+          sleep 8; foto 4-tragitto
+          maestro --device "$ID" test test/simulatore/3-condividi.yaml
+          sleep 5; foto 5-condividi
+          test $((DOPO - PRIMA)) -ge 180
       - name: Dati registrati
         if: always()
         run: |

@@ -1,0 +1,11 @@
+# Avvia la registrazione. Il resto del giro è in .github/workflows/simulatore.yml.
+appId: app.tachiclaude.ski
+---
+- launchApp:
+    stopApp: true
+    permissions:
+      location: always
+- extendedWaitUntil: { visible: "Inizia", timeout: 60000 }
+- tapOn: "Inizia"
+- extendedWaitUntil: { visible: "Termina", timeout: 20000 }
+- extendedWaitUntil: { notVisible: "Cerco il GPS", timeout: 30000 }
