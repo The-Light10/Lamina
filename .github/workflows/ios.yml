@@ -1,0 +1,33 @@
+# Compila l'app su un Mac di GitHub e produce un .ipa non firmato,
+# da installare sull'iPhone con Sideloadly o AltStore (firmano loro con il tuo Apple ID).
+name: iOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npx expo prebuild --platform ios
+      - name: Compila
+        run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme Tachiclaude -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Crea il file .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry Tachiclaude.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tachiclaude
+          path: Tachiclaude.ipa

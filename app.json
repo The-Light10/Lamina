@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Tachiclaude",
+    "slug": "tachiclaude",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "app.tachiclaude.ski",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Serve per misurare la velocità e disegnare il tragitto sulla mappa.",
+          "locationAlwaysAndWhenInUsePermission": "Con \"Sempre\" il tragitto continua anche a schermo spento, con il telefono in tasca. Solo mentre registri.",
+          "locationAlwaysPermission": "Con \"Sempre\" il tragitto continua anche a schermo spento, con il telefono in tasca. Solo mentre registri.",
+          "locationFullAccuracyPermission": "La velocità si può misurare solo con la posizione esatta.",
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing"
+    ]
+  }
+}
