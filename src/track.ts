@@ -89,7 +89,8 @@ export class Track {
       const gps = p.speed != null && p.speed >= 0 && p.speed <= MAX_SPEED && (p.speedAcc == null || (p.speedAcc >= 0 && p.speedAcc <= 4)) ? p.speed : null;
       this.speed = gps ?? (gap || dt > 10 ? 0 : d / dt);
       if (!gap && this.speed >= MOVING) {
-        step.dist = d;
+        // Uno sbalzo della posizione non è strada fatta: vale al massimo quanto dice la velocità misurata.
+        step.dist = gps != null && this.measured != null ? Math.min(d, Math.max(gps, this.measured) * dt * 1.2 + 2) : d;
         step.time = Math.min(dt, 60);
         // Conta solo se due misure vicine concordano: un singolo picco è un errore.
         if (gps != null && this.measured != null && dt <= 5) step.max = Math.min(gps, this.measured);

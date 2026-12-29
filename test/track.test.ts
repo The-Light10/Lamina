@@ -126,3 +126,10 @@ test('i colori coprono ogni velocità', () => {
   assert.notEqual(speedColor(0), speedColor(30));
   assert.equal(speedColor(-1), speedColor(0));
 });
+
+test('uno sbalzo della posizione non gonfia la distanza né la media', () => {
+  const f = ride([[200, 12, -1]]).map((p, i) => (i < 100 ? p : { ...p, t: p.t + 5000, lat: p.lat + 350 * M }));
+  const s = replay(f).stats();
+  near(s.distance, 2400, 80, 'distanza');
+  assert.ok(s.avg <= s.max * 1.02, `media ${s.avg}, massima ${s.max}`);
+});
