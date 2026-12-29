@@ -35,8 +35,10 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
           xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/*.app
           xcrun simctl privacy "$ID" grant location-always "$APP"
-          xcrun simctl location "$ID" start --speed=12 --interval=1 46.5650,11.7800 46.5610,11.7740 46.5590,11.7760 46.5550,11.7690 46.5530,11.7710 46.5490,11.7620 46.5400,11.7500 46.5300,11.7400
+          percorso() { xcrun simctl location "$ID" start --speed=12 --interval=1 46.5650,11.7800 46.5610,11.7740 46.5590,11.7760 46.5550,11.7690 46.5530,11.7710 46.5490,11.7620 46.5400,11.7500 46.5300,11.7400; }
+          percorso
           maestro --device "$ID" test test/simulatore/1-parti.yaml
+          percorso # Maestro, chiudendosi, ferma il GPS finto
           sleep 20; foto 1-registra
           # Più di tre minuti in background, con un'altra app davanti.
           xcrun simctl launch "$ID" com.apple.Preferences
@@ -44,6 +46,7 @@ jobs:
           echo "Punti registrati in 200 s di background: $((DOPO - PRIMA))"
           xcrun simctl launch "$ID" "$APP"
           sleep 6; foto 3-dopo-background
+          xcrun simctl location "$ID" clear; sleep 12; foto 3b-segnale-perso
           maestro --device "$ID" test test/simulatore/2-salva.yaml
           sleep 8; foto 4-tragitto
           maestro --device "$ID" test test/simulatore/3-condividi.yaml

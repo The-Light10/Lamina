@@ -71,11 +71,12 @@ export function StatGrid({ stats }: { stats: Stats }) {
   );
 }
 
-export function BigSpeed({ stats }: { stats: Stats }) {
+/** null: non si sa. */
+export function BigSpeed({ speed }: { speed: number | null }) {
   const c = useColors();
   return (
-    <View style={s.big} accessible accessibilityLabel={`Velocità attuale: ${kmh(stats.current)} chilometri orari`}>
-      <Text style={[s.speed, { color: c.text }]}>{kmh(stats.current)}</Text>
+    <View style={s.big} accessible accessibilityLabel={speed == null ? 'Velocità attuale sconosciuta' : `Velocità attuale: ${kmh(speed)} chilometri orari`}>
+      <Text style={[s.speed, { color: c.text }]}>{speed == null ? '--' : kmh(speed)}</Text>
       <Text style={[s.speedUnit, { color: c.dim }]}>km/h</Text>
     </View>
   );

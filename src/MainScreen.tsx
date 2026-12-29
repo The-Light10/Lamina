@@ -4,18 +4,35 @@ import MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { duration } from './format.ts';
-import { PermissionError, start, stop, useRecorder } from './recorder.ts';
+import { PermissionError, type Recording, start, stop, useRecorder } from './recorder.ts';
+import type { Stats } from './track.ts';
 import { Trips } from './Trips';
 import { BigSpeed, Button, Pill, PisteCredit, Pistes, StatGrid, TrackLines, useColors } from './ui';
 
-function Clock({ start: from }: { start: number }) {
+const LOST = 6000; // ms senza posizioni: la velocità mostrata non vale più
+const ZOOM = 2500; // altezza della camera, m
+
+/** Si aggiorna ogni secondo da sola, senza ridisegnare la mappa. */
+function Live({ rec, stats }: { rec: Recording; stats: Stats }) {
   const c = useColors();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  return <Text style={[s.clock, { color: c.text }]}>{duration(now - from)}</Text>;
+  const { last } = rec.track;
+  const still = stats.current < 1;
+  // Da fermi iOS smette di mandare posizioni: lì il silenzio è normale.
+  const lost = !last || (!still && now - last.t > LOST);
+  return (
+    <View style={s.top}>
+      <BigSpeed speed={lost ? null : stats.current} />
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={[s.clock, { color: c.text }]}>{duration(now - rec.start)}</Text>
+        <Text style={{ color: c.dim, fontSize: 15 }}>{!last ? 'Cerco il GPS' : lost ? 'Segnale GPS perso' : still ? 'Fermo' : stats.kind === 'lift' ? 'In risalita' : 'In discesa'}</Text>
+      </View>
+    </View>
+  );
 }
 
 export function MainScreen() {
@@ -23,6 +40,7 @@ export function MainScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const map = useRef<MapView>(null);
+  const zoomed = useRef(false); // la prima volta ci si avvicina, poi lo zoom lo sceglie chi usa la mappa
   const [satellite, setSatellite] = useState(false);
   const [pistes, setPistes] = useState(true);
   const [follow, setFollow] = useState(true);
@@ -32,12 +50,15 @@ export function MainScreen() {
   const last = rec?.track.last;
 
   useEffect(() => {
-    if (follow && last) map.current?.animateCamera({ center: { latitude: last.lat, longitude: last.lon } }, { duration: 600 });
+    if (!follow || !last) return;
+    const center = { latitude: last.lat, longitude: last.lon };
+    map.current?.animateCamera(zoomed.current ? { center } : { center, altitude: ZOOM }, { duration: 600 });
+    zoomed.current = true;
   }, [follow, last]);
 
   const recentre = () => {
     setFollow(true);
-    if (last) map.current?.animateCamera({ center: { latitude: last.lat, longitude: last.lon }, altitude: 2000 });
+    if (last) map.current?.animateCamera({ center: { latitude: last.lat, longitude: last.lon }, altitude: ZOOM });
   };
 
   const begin = async () => {
@@ -74,7 +95,11 @@ export function MainScreen() {
           style={StyleSheet.absoluteFill}
           mapType={satellite ? 'hybrid' : 'standard'}
           showsUserLocation
-          followsUserLocation={follow && !rec}
+          onUserLocationChange={({ nativeEvent: { coordinate: p } }) => {
+            if (zoomed.current || !p) return;
+            zoomed.current = true;
+            map.current?.animateCamera({ center: { latitude: p.latitude, longitude: p.longitude }, altitude: ZOOM });
+          }}
           showsBuildings
           showsCompass={false}
           onPanDrag={() => follow && setFollow(false)}
@@ -101,13 +126,7 @@ export function MainScreen() {
       <View style={[s.panel, { backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 16) }]}>
         {rec && stats ? (
           <>
-            <View style={s.top}>
-              <BigSpeed stats={stats} />
-              <View style={{ alignItems: 'flex-end' }}>
-                <Clock start={rec.start} />
-                <Text style={{ color: c.dim, fontSize: 15 }}>{!last ? 'Cerco il GPS' : stats.current < 1 ? 'Fermo' : stats.kind === 'lift' ? 'In risalita' : 'In discesa'}</Text>
-              </View>
-            </View>
+            <Live rec={rec} stats={stats} />
             <StatGrid stats={stats} />
             {error ? (
               <Text style={[s.note, { backgroundColor: c.soft, color: c.text }]}>Problema con il GPS: {error}</Text>

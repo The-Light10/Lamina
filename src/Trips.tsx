@@ -115,7 +115,7 @@ function Detail({ trip, record, onDelete }: { trip: Trip; record: boolean; onDel
   const share = async () => {
     setSharing(true);
     try {
-      const file = await captureRef(card, { format: 'png' });
+      const file = await captureRef(card, { format: 'png', fileName: 'Tachiclaude' });
       await shareAsync(file, { mimeType: 'image/png', UTI: 'public.png' });
     } catch (e) {
       Alert.alert('Immagine non creata', e instanceof Error ? e.message : String(e));
