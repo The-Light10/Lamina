@@ -1,6 +1,8 @@
 # Tachiclaude
 
-Uno "Strava" per chi scia, su iPhone: velocità attuale, massima e media, distanza, dislivello, numero di discese e il percorso sulle Mappe di Apple. Tutto resta sul telefono.
+Uno "Strava" per chi scia, su iPhone: velocità attuale, massima e media, distanza, dislivello, numero di discese e il percorso sulle Mappe di Apple, colorato in base alla velocità, con piste e impianti. In più: dati di ogni discesa, totali della stagione, record e un'immagine da condividere.
+
+I tragitti restano sul telefono. Le piste si scaricano da OpenSnowMap (dati OpenStreetMap), che quindi vede quale zona della mappa guardi; si possono nascondere.
 
 ## Provarla subito (da Windows)
 
@@ -14,8 +16,8 @@ In Expo Go il GPS funziona **solo a schermo acceso** e il PC deve essere raggiun
 
 Serve compilarla su un Mac. Senza averne uno:
 
-1. Carica la cartella in un repository GitHub.
-2. *Actions > iOS > Run workflow*, poi scarica `Tachiclaude.ipa`.
+1. Nel repository GitHub: *Actions > iOS > Run workflow*.
+2. A build finita (circa 5 minuti) scarica `Tachiclaude` in fondo alla pagina e apri lo zip: dentro c'è `Tachiclaude.ipa`.
 3. Installalo con [Sideloadly](https://sideloadly.io) e il tuo Apple ID. Con un Apple ID gratuito va reinstallata ogni 7 giorni; con l'Apple Developer Program (a pagamento) dura un anno.
 4. Al primo avvio scegli **Consenti mentre usi l'app**, poi **Sempre**, e lascia attiva **Posizione esatta**.
 
@@ -31,4 +33,9 @@ Serve compilarla su un Mac. Senza averne uno:
 - `src/track.ts`: dai punti GPS alle statistiche (`npm test`)
 - `src/recorder.ts`: registrazione, GPS in background, ripresa dopo una chiusura
 - `src/db.ts`: tragitti salvati (SQLite)
+- `src/season.ts`, `src/speed.ts`: totali della stagione e colori
+- `src/ShareCard.tsx`: immagine da condividere
+- `test/simulatore`: giro completo nel simulatore iPhone (*Actions > Simulatore*)
 - `src/MainScreen.tsx`, `src/Trips.tsx`, `src/ui.tsx`: schermate
+
+Prima di pubblicarla sull'App Store: chiedi a OpenSnowMap se il traffico di un'app va bene, e cambia nome ("Claude" è un marchio di Anthropic).

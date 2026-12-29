@@ -1,20 +1,48 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { Polyline } from 'react-native-maps';
+import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Polyline, UrlTile } from 'react-native-maps';
 
 import { km, kmh, kmh1 } from './format.ts';
+import { SPEED_BANDS, speedColor } from './speed.ts';
 import type { Line, Stats } from './track.ts';
 
 const light = { bg: '#FFFFFF', soft: '#EEF2F6', text: '#0B1B2B', dim: '#566573', accent: '#0062D6', stop: '#C62828' };
 const dark: typeof light = { bg: '#111A24', soft: '#1F2C3A', text: '#F3F7FB', dim: '#A3B3C2', accent: '#2F80ED', stop: '#D64545' };
 export const useColors = () => (useColorScheme() === 'dark' ? dark : light);
 
-const TrackLine = memo(({ line }: { line: Line }) => (
-  <Polyline coordinates={line.coords} strokeColor={line.kind === 'ski' ? '#E8308A' : '#6B7A88'} strokeWidth={line.kind === 'ski' ? 5 : 3} lineCap="round" lineJoin="round" />
-));
+const TrackLine = memo(({ line }: { line: Line }) =>
+  line.kind === 'ski' ? (
+    <Polyline coordinates={line.coords} strokeColors={line.coords.map((p) => speedColor(p.speed))} strokeWidth={5} lineCap="round" lineJoin="round" />
+  ) : (
+    <Polyline coordinates={line.coords} strokeColor="#6B7A88" strokeWidth={3} lineCap="round" lineJoin="round" />
+  ),
+);
 export const TrackLines = ({ lines }: { lines: Line[] }) => lines.filter((l) => l.coords.length > 1).map((l) => <TrackLine key={l.id} line={l} />);
 
-function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+/** Piste e impianti da OpenStreetMap, disegnati da OpenSnowMap sopra le Mappe di Apple. */
+export const Pistes = () => <UrlTile urlTemplate="https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png" minimumZ={9} maximumZ={19} maximumNativeZ={17} opacity={0.75} />;
+
+export const PisteCredit = () => (
+  <Pressable accessibilityRole="link" style={s.credit} hitSlop={8} onPress={() => void Linking.openURL('https://www.opensnowmap.org')}>
+    <Text style={s.creditText}>Piste © OpenSnowMap, OpenStreetMap</Text>
+  </Pressable>
+);
+
+export function SpeedLegend() {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }} accessible accessibilityLabel="Colori della velocità, dal giallo, lento, al viola, veloce">
+      {SPEED_BANDS.map((b, i) => (
+        <View key={b.from} style={{ flex: 1, gap: 3 }}>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: b.color }} />
+          <Text style={{ color: c.dim, fontSize: 13, fontVariant: ['tabular-nums'] }}>{i === SPEED_BANDS.length - 1 ? `${b.from}+ km/h` : b.from}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   const c = useColors();
   return (
     <View style={s.stat} accessible accessibilityLabel={`${label}: ${value} ${unit ?? ''}`}>
@@ -71,6 +99,8 @@ export function Pill({ title, onPress }: { title: string; onPress: () => void })
 }
 
 const s = StyleSheet.create({
+  credit: { position: 'absolute', bottom: 22, left: 12, backgroundColor: '#FFFFFFCC', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  creditText: { fontSize: 11, color: '#33414E' },
   row: { flexDirection: 'row', gap: 12 },
   stat: { flex: 1 },
   value: { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },

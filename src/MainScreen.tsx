@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { duration } from './format.ts';
 import { PermissionError, start, stop, useRecorder } from './recorder.ts';
 import { Trips } from './Trips';
-import { BigSpeed, Button, Pill, StatGrid, TrackLines, useColors } from './ui';
+import { BigSpeed, Button, Pill, PisteCredit, Pistes, StatGrid, TrackLines, useColors } from './ui';
 
 function Clock({ start: from }: { start: number }) {
   const c = useColors();
@@ -24,6 +24,7 @@ export function MainScreen() {
   const insets = useSafeAreaInsets();
   const map = useRef<MapView>(null);
   const [satellite, setSatellite] = useState(false);
+  const [pistes, setPistes] = useState(true);
   const [follow, setFollow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [trips, setTrips] = useState<{ open: number | null } | null>(null);
@@ -78,13 +79,18 @@ export function MainScreen() {
           showsCompass={false}
           onPanDrag={() => follow && setFollow(false)}
         >
+          {pistes && <Pistes />}
           {rec && <TrackLines lines={rec.track.lines} />}
           {rec && <TrackLines lines={rec.track.tail()} />}
         </MapView>
         <View style={[s.pills, { top: insets.top + 8 }]} pointerEvents="box-none">
           <Pill title="I miei tragitti" onPress={() => setTrips({ open: null })} />
-          <Pill title={satellite ? 'Mappa' : 'Satellite'} onPress={() => setSatellite(!satellite)} />
+          <View style={{ gap: 8, alignItems: 'flex-end' }}>
+            <Pill title={satellite ? 'Mappa' : 'Satellite'} onPress={() => setSatellite(!satellite)} />
+            <Pill title={pistes ? 'Nascondi piste' : 'Mostra piste'} onPress={() => setPistes(!pistes)} />
+          </View>
         </View>
+        {pistes && <PisteCredit />}
         {!follow && (
           <View style={s.recentre} pointerEvents="box-none">
             <Pill title="Torna a me" onPress={recentre} />
@@ -131,7 +137,7 @@ export function MainScreen() {
 }
 
 const s = StyleSheet.create({
-  pills: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  pills: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   recentre: { position: 'absolute', bottom: 16, right: 16 },
   panel: { padding: 20, gap: 14 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

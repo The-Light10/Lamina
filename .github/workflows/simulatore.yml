@@ -1,0 +1,47 @@
+# Prova l'app nel simulatore iPhone con un GPS finto sulle piste di Selva di Val Gardena.
+name: Simulatore
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  prova:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios
+      - name: Compila
+        run: |
+          xcodebuild -quiet -workspace ios/*.xcworkspace -scheme Tachiclaude -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 build
+      - name: Installa Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Prova
+        timeout-minutes: 12
+        run: |
+          mkdir -p prova
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices | grep "$ID"
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/*.app
+          xcrun simctl privacy "$ID" grant location-always app.tachiclaude.ski
+          xcrun simctl location "$ID" start --speed=15 --interval=1 46.5650,11.7800 46.5610,11.7740 46.5590,11.7760 46.5550,11.7690 46.5530,11.7710 46.5490,11.7620 46.5400,11.7500
+          cd prova && maestro --device "$ID" test ../test/simulatore/giro.yaml
+      - name: Dati registrati
+        if: always()
+        run: |
+          DB=$(find ~/Library/Developer/CoreSimulator/Devices -name tachiclaude.db | head -1)
+          sqlite3 "$DB" "SELECT * FROM trips; SELECT count(*), round((max(t)-min(t))/1000.0), round(max(speed),1), min(acc), max(acc) FROM fixes;
+            SELECT 'buco piu lungo (s)', max(g) FROM (SELECT (t - lag(t) OVER (ORDER BY t))/1000.0 g FROM fixes);"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova
+          path: prova

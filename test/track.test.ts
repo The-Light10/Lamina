@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { isRecord, season } from '../src/season.ts';
+import { speedColor } from '../src/speed.ts';
 import { replay, Track, type Fix } from '../src/track.ts';
 
 const LAT = 46;
@@ -95,4 +97,32 @@ test('otto ore di punti si rileggono in fretta', () => {
   const s = replay([...f, ...f.map((p) => ({ ...p, t: p.t + 14400e3 }))]).stats();
   assert.equal(s.runs, 48);
   assert.ok(performance.now() - t0 < 2000);
+});
+
+test('ogni discesa ha i suoi numeri, e la somma torna', () => {
+  const t = replay(ride([[300, 5, 1.5], [100, 15, -3], [120, 0, 0], [200, 5, 1.5], [50, 20, -4], [60, 0, 0]], 1));
+  const [a, b, ...rest] = t.runs();
+  const s = t.stats();
+  assert.equal(rest.length, 0);
+  near(a.max, 15, 0.4, 'massima 1');
+  near(b.max, 20, 0.4, 'massima 2');
+  near(a.drop, 300, 15, 'dislivello 1');
+  near((a.end - a.start) / 1000, 100, 12, 'durata 1, senza la coda');
+  near(a.distance + b.distance, s.distance, 1, 'somma distanze');
+  near(a.drop + b.drop, s.drop, 0.01, 'somma dislivelli');
+  assert.deepEqual([...new Set(t.lines.filter((l) => l.kind === 'ski').map((l) => l.run))], [0, 1]);
+});
+
+test('stagione da agosto a luglio, giorni diversi, record', () => {
+  const at = (y: number, m: number, d: number, h: number, max: number, id: number) => ({ id, start: new Date(y, m, d, h).getTime(), stats: { current: 0, max, avg: 5, distance: 1000, drop: 100, runs: 2, kind: 'ski' as const } });
+  const trips = [at(2026, 1, 3, 9, 30, 1), at(2026, 11, 28, 9, 20, 2), at(2026, 11, 28, 14, 25, 3), at(2027, 0, 5, 9, 31, 4)];
+  const s = season(trips, new Date(2027, 0, 6).getTime())!;
+  assert.deepEqual([s.name, s.days, s.runs, s.distance, s.max, s.maxTrip], ['2026/27', 2, 6, 3000, 31, 4]);
+  assert.deepEqual(trips.map((t) => isRecord(trips, t.id)), [false, false, false, true]);
+  assert.equal(season([], 0), null);
+});
+
+test('i colori coprono ogni velocità', () => {
+  assert.notEqual(speedColor(0), speedColor(30));
+  assert.equal(speedColor(-1), speedColor(0));
 });

@@ -12,8 +12,10 @@ export type Fix = {
 
 /** ski = discesa (o piano), lift = risalita con un impianto. */
 export type Kind = 'ski' | 'lift';
-export type Coord = { latitude: number; longitude: number };
-export type Line = { id: number; kind: Kind; coords: Coord[] };
+export type Coord = { latitude: number; longitude: number; speed: number };
+/** run: indice della discesa a cui appartiene, -1 per le risalite e per il piano iniziale. */
+export type Line = { id: number; kind: Kind; run: number; coords: Coord[] };
+export type Run = { start: number; end: number; max: number; avg: number; distance: number; drop: number };
 export type Stats = {
   current: number; // m/s
   max: number; // m/s, solo in discesa
@@ -60,7 +62,7 @@ export class Track {
   private hi = -Infinity;
   private lo = Infinity;
   private pastDrop = 0;
-  private runs = 0;
+  private runSums: (Sum & { start: number; end: number; drop: number })[] = [];
 
   private speed = 0;
   private measured: number | null = null; // ultima velocità misurata dal GPS
@@ -102,7 +104,7 @@ export class Track {
     this.last = p;
     if (gap || !this.drawn || metres(this.drawn, p) >= DRAW_EVERY) {
       this.drawn = p;
-      step.coord = { latitude: p.lat, longitude: p.lon };
+      step.coord = { latitude: p.lat, longitude: p.lon, speed: this.speed };
       step.gap = gap;
     }
     this.pending.push(step);
@@ -119,14 +121,24 @@ export class Track {
       avg: s.time > 0 ? s.dist / s.time : 0,
       distance: s.dist,
       drop: this.pastDrop + (this.kind === 'ski' ? this.hi - this.lo : 0),
-      runs: this.runs,
+      runs: this.runSums.length,
       kind: this.kind ?? 'ski',
     };
   }
 
+  /** Le discese, dalla prima. */
+  runs(): Run[] {
+    return this.runSums.map((r, i) => {
+      const s = { ...r };
+      const open = this.kind === 'ski' && i === this.runSums.length - 1;
+      if (open) for (const p of this.pending) merge(s, p);
+      return { start: r.start, end: r.end, max: s.max, avg: s.time > 0 ? s.dist / s.time : 0, distance: s.dist, drop: open ? this.hi - this.lo : r.drop };
+    });
+  }
+
   /** Il pezzo più recente, non ancora assegnato: si disegna con il colore del verso attuale. */
   tail(): Line[] {
-    return this.pieces(this.pending).map((coords, i) => ({ id: -1 - i, kind: this.kind ?? 'ski', coords }));
+    return this.pieces(this.pending).map((coords, i) => ({ id: -1 - i, kind: this.kind ?? 'ski', run: this.kind === 'ski' ? this.runSums.length - 1 : -1, coords }));
   }
 
   private classify() {
@@ -143,6 +155,7 @@ export class Track {
         this.commit('ski');
       } else if (a > this.lo + TURN) {
         this.pastDrop += this.hi - this.lo;
+        this.runSums.at(-1)!.drop = this.hi - this.lo;
         this.climb();
       }
     } else if (a >= this.hi - SAME) {
@@ -153,7 +166,8 @@ export class Track {
 
   private descend() {
     this.kind = 'ski';
-    this.runs++;
+    const from = this.pending[0]?.t ?? this.last!.t;
+    this.runSums.push({ ...zero(), start: from, end: from, drop: 0 });
     this.lo = this.alt!;
     this.commit('ski');
   }
@@ -170,14 +184,20 @@ export class Track {
     while (n < this.pending.length && this.pending[n].t <= until) n++;
     if (n === 0) return;
     const steps = this.pending.splice(0, n);
-    if (kind === 'ski') for (const s of steps) merge(this.ski, s);
+    const run = kind === 'ski' ? this.runSums.length - 1 : -1;
+    if (kind === 'ski')
+      for (const s of steps) {
+        merge(this.ski, s);
+        merge(this.runSums[run], s);
+        if (s.time > 0) this.runSums[run].end = s.t; // le soste in fondo non allungano la discesa
+      }
     const pieces = this.pieces(steps);
     pieces.forEach((coords, i) => {
       if (coords.length < 2) return;
       const old = this.lines.at(-1);
-      if (i === 0 && old?.kind === kind && old.coords.length < LINE_POINTS && old.coords.at(-1) === coords[0]) {
+      if (i === 0 && old?.kind === kind && old.run === run && old.coords.length < LINE_POINTS && old.coords.at(-1) === coords[0]) {
         this.lines[this.lines.length - 1] = { ...old, coords: [...old.coords, ...coords.slice(1)] };
-      } else this.lines.push({ id: this.nextId++, kind, coords });
+      } else this.lines.push({ id: this.nextId++, kind, run, coords });
     });
     this.open = pieces.at(-1)!.at(-1) ?? null;
   }
