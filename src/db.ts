@@ -2,7 +2,7 @@ import { openDatabaseSync } from 'expo-sqlite';
 
 import type { Fix, Stats } from './track.ts';
 
-const db = openDatabaseSync('tachiclaude.db');
+const db = openDatabaseSync('lamina.db');
 db.execSync(`
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS trips(id INTEGER PRIMARY KEY, start INTEGER NOT NULL, stop INTEGER, stats TEXT);

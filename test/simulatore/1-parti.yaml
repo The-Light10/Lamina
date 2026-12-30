@@ -1,5 +1,5 @@
 # Avvia la registrazione. Il resto del giro è in .github/workflows/simulatore.yml.
-appId: app.tachiclaude.ski
+appId: app.lamina.ski
 ---
 - launchApp:
     stopApp: true

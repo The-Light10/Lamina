@@ -1,4 +1,6 @@
-# Tachiclaude
+# Lamina
+
+La lamina è il bordo d'acciaio dello sci, quello che incide la neve in curva.
 
 Uno "Strava" per chi scia, su iPhone: velocità attuale, massima e media, distanza, dislivello, numero di discese e il percorso sulle Mappe di Apple, colorato in base alla velocità, con piste e impianti. In più: dati di ogni discesa, totali della stagione, record e un'immagine da condividere.
 
@@ -17,7 +19,7 @@ In Expo Go il GPS funziona **solo a schermo acceso** e il PC deve essere raggiun
 Serve compilarla su un Mac. Senza averne uno:
 
 1. Nel repository GitHub: *Actions > iOS > Run workflow*.
-2. A build finita (circa 5 minuti) scarica `Tachiclaude` in fondo alla pagina e apri lo zip: dentro c'è `Tachiclaude.ipa`.
+2. A build finita (circa 5 minuti) scarica `Lamina` in fondo alla pagina e apri lo zip: dentro c'è `Lamina.ipa`.
 3. Installalo con [Sideloadly](https://sideloadly.io) e il tuo Apple ID. Con un Apple ID gratuito va reinstallata ogni 7 giorni; con l'Apple Developer Program (a pagamento) dura un anno.
 4. Al primo avvio scegli **Consenti mentre usi l'app**, poi **Sempre**, e lascia attiva **Posizione esatta**.
 
@@ -38,4 +40,4 @@ Serve compilarla su un Mac. Senza averne uno:
 - `test/simulatore`: giro completo nel simulatore iPhone (*Actions > Simulatore*)
 - `src/MainScreen.tsx`, `src/Trips.tsx`, `src/ui.tsx`: schermate
 
-Prima di pubblicarla sull'App Store: chiedi a OpenSnowMap se il traffico di un'app va bene, e cambia nome ("Claude" è un marchio di Anthropic).
+Prima di pubblicarla sull'App Store: chiedi a OpenSnowMap se il traffico di un'app va bene, e pubblicala come "Lamina Ski", perché altre app si chiamano già "Lamina".

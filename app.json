@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Tachiclaude",
-    "slug": "tachiclaude",
+    "name": "Lamina",
+    "slug": "lamina",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
       "ios"
     ],
     "ios": {
-      "bundleIdentifier": "app.tachiclaude.ski",
+      "bundleIdentifier": "app.lamina.ski",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false

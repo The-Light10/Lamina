@@ -1,5 +1,5 @@
 # Dopo il background: termina e salva.
-appId: app.tachiclaude.ski
+appId: app.lamina.ski
 ---
 - tapOn: "Termina"
 - tapOn: "Termina e salva"

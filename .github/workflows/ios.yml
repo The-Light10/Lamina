@@ -19,15 +19,15 @@ jobs:
       - run: npx expo prebuild --platform ios
       - name: Compila
         run: |
-          xcodebuild -workspace ios/*.xcworkspace -scheme Tachiclaude -configuration Release \
+          xcodebuild -workspace ios/*.xcworkspace -scheme Lamina -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Crea il file .ipa
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/*.app Payload/
-          zip -qry Tachiclaude.ipa Payload
+          zip -qry Lamina.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: Tachiclaude
-          path: Tachiclaude.ipa
+          name: Lamina
+          path: Lamina.ipa

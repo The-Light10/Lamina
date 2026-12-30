@@ -8,7 +8,7 @@ import { AppState } from 'react-native';
 import { createTrip, deleteTrip, finishTrip, loadFixes, saveFix, unfinishedTrip } from './db.ts';
 import { replay, Track } from './track.ts';
 
-const TASK = 'tachiclaude-trip';
+const TASK = 'lamina-trip';
 const PROFILE = LocationProfile.OTHER_NAVIGATION; // massima precisione, senza agganciarsi alle strade
 const FORGOTTEN = 4 * 3600e3;
 
