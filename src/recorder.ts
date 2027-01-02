@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { createTrip, deleteTrip, finishTrip, loadFixes, saveFix, unfinishedTrip } from './db.ts';
+import { syncLive } from './live.ts';
 import { replay, Track } from './track.ts';
 
 const TASK = 'lamina-trip';
@@ -28,6 +29,7 @@ const listeners = new Set<() => void>();
 
 function publish(patch: Partial<Snapshot> = {}) {
   snap = { ...snap, ...patch, version: snap.version + 1 };
+  syncLive(snap.rec);
   // Ridisegnare la mappa in background rallenta la consegna del GPS, e iOS sospende l'app.
   if (AppState.currentState === 'active') listeners.forEach((f) => f());
 }
@@ -149,3 +151,4 @@ function restore() {
   })().catch(onError);
 }
 restore();
+syncLive(snap.rec);

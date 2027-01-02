@@ -1,6 +1,23 @@
-# Dopo il background: termina e salva.
+# Dopo il background: fotografa la grafica e la Dynamic Island, poi termina e salva.
 appId: app.lamina.ski
 ---
+- tapOn: "Tachimetro a schermo intero"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: prova/7-schermo-intero
+- tapOn: "Torna alla mappa"
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: prova/8-isola
+- longPressOn: { point: "50%,4%" }
+- takeScreenshot: prova/9-isola-aperta
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: "Termina", timeout: 20000 }
 - tapOn: "Termina"
 - tapOn: "Termina e salva"
+- extendedWaitUntil: { visible: "Condividi", timeout: 20000 }
+- takeScreenshot: prova/10-dettaglio
+- tapOn: "Tutti i tragitti"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: prova/11-tragitti
+- tapOn: ".*km, .*dislivello.*"
 - extendedWaitUntil: { visible: "Condividi", timeout: 20000 }

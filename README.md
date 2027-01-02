@@ -40,5 +40,7 @@ Serve compilarla su un Mac. Senza averne uno:
 - `src/ShareCard.tsx`: immagine da condividere
 - `test/simulatore`: giro completo nel simulatore iPhone (*Actions > Simulatore*)
 - `src/MainScreen.tsx`, `src/Trips.tsx`, `src/ui.tsx`: schermate
+- `src/Gauge.tsx`, `src/ProfileChart.tsx`: tachimetro e profilo da scorrere con il dito
+- `src/live.ts`, `modules/live-activity`, `targets/live`: Dynamic Island e schermata di blocco (non ci sono in Expo Go)
 
 Prima di pubblicarla sull'App Store: chiedi a OpenSnowMap se il traffico di un'app va bene, e pubblicala come "Lamina Ski", perché altre app si chiamano già "Lamina".

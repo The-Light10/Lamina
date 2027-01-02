@@ -1,18 +1,39 @@
-import { memo } from 'react';
-import { Linking, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import { type SFSymbol, SymbolView } from 'expo-symbols';
+import { memo, type ReactNode } from 'react';
+import { Linking, Pressable, type StyleProp, StyleSheet, Text, useColorScheme, View, type ViewStyle } from 'react-native';
 import { Polyline, UrlTile } from 'react-native-maps';
 
-import { km, kmh, kmh1 } from './format.ts';
+import { km, kmh1 } from './format.ts';
 import { SPEED_BANDS, speedColor } from './speed.ts';
 import type { Line, Stats } from './track.ts';
 
-const light = { bg: '#FFFFFF', soft: '#EEF2F6', text: '#0B1B2B', dim: '#566573', accent: '#0062D6', stop: '#C62828' };
-const dark: typeof light = { bg: '#111A24', soft: '#1F2C3A', text: '#F3F7FB', dim: '#A3B3C2', accent: '#2F80ED', stop: '#D64545' };
+const light = { bg: '#FFFFFF', soft: '#EFF3F8', text: '#07121E', dim: '#54636F', track: '#E1E8EF', line: '#DCE4EC', accent: '#0062D6', hot: '#D1006C', stop: '#C62828' };
+const dark: typeof light = { bg: '#070F19', soft: '#131F2C', text: '#F3F7FB', dim: '#9DB0C1', track: '#1B2936', line: '#1F2D3B', accent: '#5AA2FF', hot: '#FF5CA3', stop: '#D64545' };
 export const useColors = () => (useColorScheme() === 'dark' ? dark : light);
+
+/** I caratteri arrotondati di iOS. */
+export const rounded = { fontFamily: 'ui-rounded' } as const;
+/** Il colore della velocità per scritte e icone: sul nero i due viola vanno schiariti. */
+export function useInk() {
+  const night = useColorScheme() === 'dark';
+  return (ms: number) => {
+    const color = speedColor(ms);
+    return night ? (({ '#C400C8': '#F07AF2', '#6A00E0': '#B38CFF' } as Record<string, string>)[color] ?? color) : color;
+  };
+}
+/** Il viola e il rosa della velocità. */
+export const HEAT = ['#F0247A', '#B400C4', '#6A00E0'] as const;
+
+export const tap = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+export const tick = () => void Haptics.selectionAsync().catch(() => {});
+export const cheer = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
 const TrackLine = memo(({ line }: { line: Line }) =>
   line.kind === 'ski' ? (
-    <Polyline coordinates={line.coords} strokeColors={line.coords.map((p) => speedColor(p.speed))} strokeWidth={5} lineCap="round" lineJoin="round" />
+    <Polyline coordinates={line.coords} strokeColors={line.coords.map((p) => speedColor(p.speed))} strokeWidth={6} lineCap="round" lineJoin="round" />
   ) : (
     <Polyline coordinates={line.coords} strokeColor="#6B7A88" strokeWidth={3} lineCap="round" lineJoin="round" />
   ),
@@ -22,8 +43,8 @@ export const TrackLines = ({ lines }: { lines: Line[] }) => lines.filter((l) => 
 /** Piste e impianti da OpenStreetMap, disegnati da OpenSnowMap sopra le Mappe di Apple. */
 export const Pistes = () => <UrlTile urlTemplate="https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png" minimumZ={9} maximumZ={19} maximumNativeZ={17} opacity={0.75} />;
 
-export const PisteCredit = () => (
-  <Pressable accessibilityRole="link" style={s.credit} hitSlop={8} onPress={() => void Linking.openURL('https://www.opensnowmap.org')}>
+export const PisteCredit = ({ bottom = 22 }: { bottom?: number }) => (
+  <Pressable accessibilityRole="link" style={[s.credit, { bottom }]} hitSlop={8} onPress={() => void Linking.openURL('https://www.opensnowmap.org')}>
     <Text style={s.creditText}>Piste © OpenSnowMap, OpenStreetMap</Text>
   </Pressable>
 );
@@ -42,22 +63,40 @@ export function SpeedLegend() {
   );
 }
 
-export function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+export const Icon = ({ name, size = 20, color }: { name: SFSymbol; size?: number; color: string }) => (
+  <SymbolView name={name} size={size} tintColor={color} weight="semibold" style={{ width: size, height: size }} />
+);
+
+/** Vetro da iOS 26 in poi, colore pieno prima. */
+export function Surface({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  if (isLiquidGlassAvailable())
+    return (
+      <GlassView isInteractive style={style}>
+        {children}
+      </GlassView>
+    );
+  return <View style={[s.shadow, { backgroundColor: c.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }, style]}>{children}</View>;
+}
+
+export function Stat({ label, value, unit, color }: { label: string; value: string; unit?: string; color?: string }) {
   const c = useColors();
   return (
-    <View style={s.stat} accessible accessibilityLabel={`${label}: ${value} ${unit ?? ''}`}>
-      <Text style={[s.value, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
+    <View style={[s.stat, { backgroundColor: c.soft }]} accessible accessibilityLabel={`${label}: ${value} ${unit ?? ''}`}>
+      <Text style={[s.label, { color: c.dim }]} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
+      <Text style={[s.value, { color: color ?? c.text }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
         {unit && <Text style={[s.unit, { color: c.dim }]}> {unit}</Text>}
       </Text>
-      <Text style={[s.label, { color: c.dim }]}>{label}</Text>
     </View>
   );
 }
 
 export function StatGrid({ stats }: { stats: Stats }) {
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 8 }}>
       <View style={s.row}>
         <Stat label="Massima" value={kmh1(stats.max)} unit="km/h" />
         <Stat label="Media" value={kmh1(stats.avg)} unit="km/h" />
@@ -71,48 +110,80 @@ export function StatGrid({ stats }: { stats: Stats }) {
   );
 }
 
-/** null: non si sa. */
-export function BigSpeed({ speed }: { speed: number | null }) {
-  const c = useColors();
+/** Senza colore è il pulsante principale, con la sfumatura della velocità. */
+export function Button({ title, icon, onPress, color, disabled }: { title: string; icon?: SFSymbol; onPress: () => void; color?: string; disabled?: boolean }) {
   return (
-    <View style={s.big} accessible accessibilityLabel={speed == null ? 'Velocità attuale sconosciuta' : `Velocità attuale: ${kmh(speed)} chilometri orari`}>
-      <Text style={[s.speed, { color: c.text }]}>{speed == null ? '--' : kmh(speed)}</Text>
-      <Text style={[s.speedUnit, { color: c.dim }]}>km/h</Text>
-    </View>
-  );
-}
-
-export function Button({ title, onPress, color, disabled }: { title: string; onPress: () => void; color: string; disabled?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [s.button, { backgroundColor: color, opacity: pressed || disabled ? 0.7 : 1 }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      disabled={disabled}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => [s.button, { backgroundColor: color, opacity: disabled ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+    >
+      {!color && <LinearGradient colors={HEAT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+      {icon && <Icon name={icon} size={22} color="#FFFFFF" />}
       <Text style={s.buttonText}>{title}</Text>
     </Pressable>
   );
 }
 
-export function Pill({ title, onPress }: { title: string; onPress: () => void }) {
+/** Un pulsante tondo sulla mappa. `label` lo legge VoiceOver. */
+export function Round({ icon, label, onPress, on }: { icon: SFSymbol; label: string; onPress: () => void; on?: boolean }) {
   const c = useColors();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={({ pressed }) => [s.pill, { backgroundColor: c.bg, opacity: pressed ? 0.7 : 1 }]}>
-      <Text style={[s.pillText, { color: c.text }]}>{title}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={on == null ? undefined : { selected: on }}
+      hitSlop={4}
+      onPress={() => {
+        tick();
+        onPress();
+      }}
+    >
+      <Surface style={s.round}>
+        <Icon name={icon} size={21} color={on ? c.hot : c.text} />
+      </Surface>
+    </Pressable>
+  );
+}
+
+export function Pill({ title, icon, onPress }: { title: string; icon?: SFSymbol; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      hitSlop={4}
+      onPress={() => {
+        tick();
+        onPress();
+      }}
+    >
+      <Surface style={s.pill}>
+        {icon && <Icon name={icon} size={18} color={c.text} />}
+        <Text style={[s.pillText, { color: c.text }]}>{title}</Text>
+      </Surface>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  credit: { position: 'absolute', bottom: 22, left: 12, backgroundColor: '#FFFFFFCC', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  credit: { position: 'absolute', left: 12, backgroundColor: '#FFFFFFCC', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
   creditText: { fontSize: 11, color: '#33414E' },
-  row: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1 },
-  value: { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  unit: { fontSize: 14, fontWeight: '500' },
-  label: { fontSize: 14, marginTop: 1 },
-  big: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  speed: { fontSize: 84, lineHeight: 90, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -2 },
-  speedUnit: { fontSize: 22, fontWeight: '600' },
+  row: { flexDirection: 'row', gap: 8 },
+  stat: { flex: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 9, gap: 1 },
+  value: { ...rounded, fontSize: 23, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 13, fontWeight: '600' },
+  label: { fontSize: 13, fontWeight: '500' },
   // Alto, per premerlo con i guanti.
-  button: { minHeight: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  buttonText: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
-  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-  pillText: { fontSize: 16, fontWeight: '600' },
+  button: { minHeight: 62, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  buttonText: { ...rounded, color: '#FFFFFF', fontSize: 21, fontWeight: '800' },
+  shadow: { shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 48, paddingHorizontal: 18, borderRadius: 24, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  pillText: { ...rounded, fontSize: 16, fontWeight: '700' },
 });
