@@ -1,0 +1,12 @@
+{
+  "name": "Lamina",
+  "short_name": "Lamina",
+  "description": "Il tachimetro per chi scia",
+  "lang": "it",
+  "start_url": "web",
+  "scope": "web",
+  "display": "standalone",
+  "background_color": "#060f19",
+  "theme_color": "#060f19",
+  "icons": [{ "src": "apple-icon.png", "sizes": "180x180", "type": "image/png" }]
+}
