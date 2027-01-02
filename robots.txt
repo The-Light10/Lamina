@@ -1,0 +1,4 @@
+User-Agent: *
+Allow: /
+
+Sitemap: https://the-light10.github.io/Lamina/sitemap.xml
