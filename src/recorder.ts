@@ -133,7 +133,7 @@ function restore() {
     return;
   }
   const track = replay(loadFixes(trip.id));
-  const lastSeen = track.last?.t ?? trip.start;
+  const lastSeen = Math.max(trip.start, track.heard);
   if (Date.now() - lastSeen > FORGOTTEN) {
     close(trip.id, track, lastSeen);
     stopGps().catch(() => {});

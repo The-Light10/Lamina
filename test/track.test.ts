@@ -127,6 +127,65 @@ test('i colori coprono ogni velocità', () => {
   assert.equal(speedColor(-1), speedColor(0));
 });
 
+/** Posizioni senza GPS, come in casa: saltano qua e là e non hanno velocità. */
+const indoors = (n: number, t0 = 2e12): Fix[] =>
+  Array.from({ length: n }, (_, i) => ({ t: t0 + i * 1000, lat: LAT + rnd() * 25 * M, lon: 7 + rnd() * 25 * M, alt: 1500 + rnd() * 20, speed: null, acc: 20, speedAcc: null }));
+
+test('in casa non si inventa una velocità', () => {
+  const f = indoors(300);
+  const t = new Track();
+  for (const p of f) {
+    assert.equal(t.add(p), true, 'il punto si conserva');
+    assert.equal(t.stats().current, 0);
+  }
+  const s = t.stats();
+  assert.deepEqual([s.max, s.avg, s.distance, s.runs], [0, 0, 0, 0]);
+  assert.equal(t.last, null);
+  assert.equal(t.heard, f.at(-1)!.t, 'ma si sa che il segnale è debole, non assente');
+  assert.equal(t.tail().every((l) => l.coords.length < 2), true, 'niente scarabocchi sulla mappa');
+});
+
+test('entrare in casa non aggiunge strada né velocità', () => {
+  const walk = ride([[120, 1.4, 0]]);
+  const alone = replay(walk).stats();
+  const s = replay([...walk, ...indoors(300, walk.at(-1)!.t + 1000)]).stats();
+  assert.deepEqual([s.distance, s.max], [alone.distance, alone.max]);
+});
+
+test('una velocità troppo incerta conta solo se si va forte', () => {
+  const at = (speed: number, speedAcc: number) => replay(ride([[20, speed, 0]]).map((p) => ({ ...p, speedAcc }))).stats().current;
+  assert.equal(at(2, 2), 0);
+  near(at(15, 2), 15, 0.1, 'a 54 km/h');
+  assert.equal(at(15, 6), 0);
+});
+
+test('a passo lento segna la velocità, da fermi segna zero', () => {
+  near(replay(ride([[30, 1.4, 0]], 1)).stats().current, 1.4, 0.3, 'a piedi');
+  near(replay(ride([[30, 0.9, 0]])).stats().current, 0.9, 0.05, 'piano');
+  assert.equal(replay(ride([[60, 1.4, 0], [6, 0, 0]], 1)).stats().current, 0);
+  assert.equal(replay(ride([[120, 0, 0]], 1)).stats().current, 0);
+});
+
+test('accelerate e frenate si vedono entro un secondo', () => {
+  const t = new Track();
+  for (const p of ride([[5, 0, 0], ...Array.from({ length: 8 }, (_, i): [number, number, number] => [1, (i + 1) * 3, 0]), ...Array.from({ length: 6 }, (_, i): [number, number, number] => [1, 20 - i * 4, 0])])) {
+    t.add(p);
+    near(t.stats().current, p.speed!, 0.6, 'in ritardo');
+  }
+});
+
+test('la massima non è mai più bassa del numero che si legge', () => {
+  const t = new Track();
+  let top = 0;
+  for (const p of ride([[5, 0, 0], [5, 4, -1], [5, 12, -3], [5, 22, -6], [20, 9, -2]], 2)) {
+    t.add(p);
+    const s = t.stats();
+    top = Math.max(top, s.current);
+    assert.ok(s.max >= s.current);
+  }
+  near(t.stats().max, top, 1e-9, 'massima letta');
+});
+
 test('uno sbalzo della posizione non gonfia la distanza né la media', () => {
   const f = ride([[200, 12, -1]]).map((p, i) => (i < 100 ? p : { ...p, t: p.t + 5000, lat: p.lat + 350 * M }));
   const s = replay(f).stats();

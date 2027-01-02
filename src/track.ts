@@ -28,7 +28,12 @@ export type Stats = {
 
 const MAX_ACC = 35; // m: oltre, il punto non è affidabile
 const MAX_SPEED = 70; // m/s: oltre, è un salto del GPS
-const MOVING = 1; // m/s: sotto, si è fermi
+const MAX_ERROR = 1.5; // m/s: una velocità più incerta di così non dice niente, a meno che si vada forte
+const ACCEL = 2; // m/s: di quanto cambia di solito la velocità in un secondo
+const BRAKE = 5; // m/s: di quanto può calare in un secondo
+const GO = 0.8; // m/s: da qui ci si muove
+const STOP = 0.5; // m/s: da qui si è fermi. Più bassa, così il numero non va e viene
+const NEAR = 5; // s: fra due misure più lontane la velocità può essere cambiata, e la strada la dice la posizione
 const TURN = 15; // m di quota per dire che si è cambiato verso
 const SAME = 2; // m di tolleranza attorno al punto più alto o più basso
 const LAG = 8000; // ms: la quota smussata arriva in ritardo, i punti più recenti restano in sospeso
@@ -64,21 +69,29 @@ export class Track {
   private pastDrop = 0;
   private runSums: (Sum & { start: number; end: number; drop: number })[] = [];
 
-  private speed = 0;
-  private measured: number | null = null; // ultima velocità misurata dal GPS
+  /** Ora dell'ultima posizione arrivata, anche se senza una velocità affidabile. */
+  heard = 0;
+  private speed = 0; // quella da mostrare: 0 se si è fermi
+  private level = 0; // la stima, prima di decidere se ci si muove
+  private doubt = Infinity; // quanto è incerta la stima (varianza)
+  private odd = false; // l'ultima misura era troppo diversa per crederci subito
   private drawn: Fix | null = null;
   private rejected = 0;
   private nextId = 0;
 
   /** Restituisce false se il punto è stato scartato. */
   add(p: Fix): boolean {
-    if (p.acc == null || p.acc < 0 || p.acc > MAX_ACC) return false;
+    if (p.acc == null || p.acc < 0 || p.acc > MAX_ACC || p.t <= this.heard) return false;
+    this.heard = p.t;
+    // In casa, o appena partiti, iOS manda una posizione approssimata senza velocità, o con una molto incerta.
+    // Ricavarla dalla distanza fra due punti vorrebbe dire inventarla: il punto si conserva, ma non conta.
+    const error = Math.max(0.3, p.speedAcc ?? 1);
+    if (p.speed == null || p.speed < 0 || p.speed > MAX_SPEED || error > Math.max(MAX_ERROR, p.speed / 5)) return true;
     const prev = this.last;
     let gap = false;
     const step: Step = { ...zero(), t: p.t, coord: null, gap: false };
     if (prev) {
       const dt = (p.t - prev.t) / 1000;
-      if (dt <= 0) return false;
       const d = metres(prev, p);
       gap = dt > 60 && d > 200;
       // Un salto impossibile si scarta, ma se i punti insistono è quello vecchio a essere sbagliato.
@@ -86,20 +99,25 @@ export class Track {
         if (++this.rejected < 4) return false;
         gap = true;
       }
-      const gps = p.speed != null && p.speed >= 0 && p.speed <= MAX_SPEED && (p.speedAcc == null || (p.speedAcc >= 0 && p.speedAcc <= 4)) ? p.speed : null;
-      this.speed = gps ?? (gap || dt > 10 ? 0 : d / dt);
-      if (!gap && this.speed >= MOVING) {
-        // Uno sbalzo della posizione non è strada fatta: vale al massimo quanto dice la velocità misurata.
-        step.dist = gps != null && this.measured != null ? Math.min(d, Math.max(gps, this.measured) * dt * 1.2 + 2) : d;
-        step.time = Math.min(dt, 60);
-        // Conta solo se due misure vicine concordano: un singolo picco è un errore.
-        if (gps != null && this.measured != null && dt <= 5) step.max = Math.min(gps, this.measured);
+      const before = this.speed;
+      this.measure(p.speed, error, dt);
+      const top = Math.max(before, this.speed);
+      if (!gap && top > 0) {
+        if (dt <= NEAR) {
+          // La velocità è più precisa della posizione: la strada si ricava da lei, e uno sbalzo non la gonfia.
+          step.dist = ((before + this.speed) / 2) * dt;
+          step.time = dt;
+          // Conta quando la misura dopo la conferma: se crolla subito, era un errore.
+          step.max = Math.min(before, this.speed + BRAKE * dt);
+        } else if (d > Math.hypot(prev.acc!, p.acc)) {
+          step.dist = Math.min(d, top * dt * 1.2);
+          step.time = Math.min(dt, step.dist / top);
+        }
       }
-      this.measured = gps;
       if (p.alt != null) this.alt = this.alt == null || gap ? p.alt : this.alt + (p.alt - this.alt) * (1 - Math.exp(-dt / 4));
     } else {
       this.alt = p.alt;
-      this.speed = Math.max(0, p.speed ?? 0);
+      this.measure(p.speed, error, 0);
     }
     this.rejected = 0;
     this.last = p;
@@ -113,12 +131,34 @@ export class Track {
     return true;
   }
 
+  /**
+   * Un filtro di Kalman: ogni misura sposta il numero tanto più quanto più è sicura. Quelle buone
+   * passano quasi intere, quelle incerte si smussano, e il numero non trema.
+   */
+  private measure(speed: number, error: number, dt: number) {
+    const before = this.doubt + ACCEL ** 2 * dt;
+    const noise = error ** 2;
+    // Un cambio che nessuno può fare: la prima volta non ci si crede, la seconda sì.
+    this.odd = !this.odd && Math.abs(speed - this.level) > 4 * Math.sqrt(before + noise);
+    if (this.odd) {
+      this.doubt = before;
+      return;
+    }
+    const weight = before === Infinity ? 1 : before / (before + noise);
+    // Più piccola del suo stesso errore, non si distingue da fermi. Chi si muove già ha bisogno di meno prove.
+    const real = speed > (this.speed > 0 ? error / 2 : error);
+    this.level += weight * ((real ? speed : 0) - this.level);
+    this.doubt = weight * noise;
+    this.speed = this.level >= (this.speed > 0 ? STOP : GO) ? this.level : 0;
+  }
+
   stats(): Stats {
     const s = { ...this.ski };
     if (this.kind !== 'lift') for (const p of this.pending) merge(s, p);
     return {
       current: this.speed,
-      max: s.max,
+      // La massima non può essere più bassa del numero che si sta leggendo.
+      max: this.kind === 'lift' ? s.max : Math.max(s.max, this.speed),
       avg: s.time > 0 ? s.dist / s.time : 0,
       distance: s.dist,
       drop: this.pastDrop + (this.kind === 'ski' ? this.hi - this.lo : 0),

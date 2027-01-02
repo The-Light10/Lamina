@@ -9,7 +9,7 @@ import type { Stats } from './track.ts';
 import { Trips } from './Trips';
 import { BigSpeed, Button, Pill, PisteCredit, Pistes, StatGrid, TrackLines, useColors } from './ui';
 
-const LOST = 6000; // ms senza posizioni: la velocità mostrata non vale più
+const LOST = 6000; // ms senza una velocità misurata: quella mostrata non vale più
 const ZOOM = 2500; // altezza della camera, m
 
 /** Si aggiorna ogni secondo da sola, senza ridisegnare la mappa. */
@@ -20,18 +20,29 @@ function Live({ rec, stats }: { rec: Recording; stats: Stats }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const { last } = rec.track;
-  const still = stats.current < 1;
+  const { last, heard } = rec.track;
+  const still = stats.current === 0;
+  // Arrivano posizioni, ma nessuna con una velocità di cui fidarsi.
+  const weak = heard - (last?.t ?? rec.start) > LOST;
   // Da fermi iOS smette di mandare posizioni: lì il silenzio è normale.
-  const lost = !last || (!still && now - last.t > LOST);
+  const lost = !last || weak || (!still && now - last.t > LOST);
   return (
-    <View style={s.top}>
-      <BigSpeed speed={lost ? null : stats.current} />
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={[s.clock, { color: c.text }]}>{duration(now - rec.start)}</Text>
-        <Text style={{ color: c.dim, fontSize: 15 }}>{!last ? 'Cerco il GPS' : lost ? 'Segnale GPS perso' : still ? 'Fermo' : stats.kind === 'lift' ? 'In risalita' : 'In discesa'}</Text>
+    <>
+      <View style={s.top}>
+        <BigSpeed speed={lost ? null : stats.current} />
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[s.clock, { color: c.text }]}>{duration(now - rec.start)}</Text>
+          <Text style={{ color: c.dim, fontSize: 15 }}>
+            {weak ? 'Segnale GPS debole' : !last ? 'Cerco il GPS' : lost ? 'Segnale GPS perso' : still ? 'Fermo' : stats.kind === 'lift' ? 'In risalita' : 'In discesa'}
+          </Text>
+        </View>
       </View>
-    </View>
+      {weak && (
+        <Text style={[s.note, { backgroundColor: c.soft, color: c.text }]}>
+          Qui il GPS non riesce a misurare la velocità: succede al chiuso. All'aperto bastano pochi secondi.
+        </Text>
+      )}
+    </>
   );
 }
 

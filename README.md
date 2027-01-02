@@ -28,7 +28,8 @@ Serve compilarla su un Mac. Senza averne uno:
 - **Massima e media** valgono solo in discesa e in movimento: impianti e soste sono esclusi. In piano conta come discesa.
 - Discesa e risalita si distinguono dopo 15 metri di dislivello, poi il conto viene corretto all'indietro. In auto in salita vedrai quindi "In risalita".
 - Scendere in funivia conta come discesa: dal GPS non si distingue.
-- La massima richiede due misure vicine concordi, così un errore del GPS non diventa un record.
+- La velocità è quella misurata dal GPS, mai ricavata dalla distanza fra due posizioni: al chiuso sarebbe inventata, e l'app dice "Segnale GPS debole". Le misure più incerte pesano di meno.
+- La massima vale se la misura dopo la conferma, così un errore del GPS non diventa un record.
 
 ## File
 
