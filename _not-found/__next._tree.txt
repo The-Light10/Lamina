@@ -1,4 +1,4 @@
 :HL["/Lamina/_next/static/chunks/2iarjw_4reqtv.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"pL3oNfPePrSjulrCbGat8","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"N9tfXrpnlPfYUcdmPTZQX","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
